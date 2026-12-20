@@ -1,7 +1,7 @@
 // Tool học cờ vua cho gia đình.
 import { Chess } from '../vendor/chess.js';
 import { Board } from './board.js';
-import { initSpeech, speak, stopSpeech, setSpeechEnabled, sayableSquare, canSpeakVietnamese } from './speech.js';
+import { initSpeech, speak, stopSpeech, setSpeechEnabled, sayableSquare, canSpeakVietnamese, voiceHelp } from './speech.js';
 import { play as sfx, setSoundEnabled } from './sound.js';
 import { load, save, addUsage, minutesLeft, newProfile, todayKey } from './store.js';
 import { kFactor, newRating, rankFor } from './elo.js';
@@ -149,7 +149,7 @@ function renderProfiles() {
     <div class="welcome"><div class="guide">${GUIDE.avatar}</div><h1>Phiêu lưu cờ vua</h1><p>Hôm nay ai vào phiêu lưu?</p></div>
     <div class="profiles">${cards}</div>
     ${backupOverdue() ? '<p class="note">Đã hơn 7 ngày chưa sao lưu. Người lớn vào phần bên dưới để sao chép mã sao lưu.</p>' : ''}
-    <p class="note" id="novoice" hidden>Ứng dụng đang mở chưa có giọng đọc tiếng Việt. Để nghe Bạn Rùa nói chuyện, anh mở trang này bằng trình duyệt Chrome.</p>
+    <p class="note" id="novoice" hidden></p>
     <div class="actions"><button class="btn" data-act="week">🏆 Thành tích tuần của cả nhà</button></div>
     <div class="footer-links"><button class="link" data-act="manage">⚙️ Dành cho người lớn</button></div>`);
   app.querySelectorAll('.profile').forEach((b) => {
@@ -158,7 +158,7 @@ function renderProfiles() {
   app.querySelector('[data-act="manage"]').onclick = () => adultGate(renderManage);
   app.querySelector('[data-act="week"]').onclick = renderWeekBoard;
   // Giọng đọc của Claude được nạp sau vài giây, nên chờ rồi mới báo thiếu giọng.
-  setTimeout(() => { const n = app.querySelector('#novoice'); if (n && screen === 'profiles') n.hidden = canSpeakVietnamese(); }, 2500);
+  setTimeout(() => { const n = app.querySelector('#novoice'); if (n && screen === 'profiles') { n.textContent = `🔇 ${voiceHelp()}`; n.hidden = canSpeakVietnamese(); } }, 2500);
 }
 
 function openProfile(p) {
@@ -166,7 +166,7 @@ function openProfile(p) {
     timeUp(p);
     return;
   }
-  if (p.kind === 'adult') { adultGate(() => { current = p; renderHome(); }, `${p.avatar} ${p.name}`); return; }
+  if (p.kind === 'adult' && isOwner(p)) { adultGate(() => { current = p; renderHome(); }, `${p.avatar} ${p.name}`); return; }
   current = p;
   renderHome();
 }
@@ -199,6 +199,14 @@ async function checkPin(pin) {
 
 const pinInput = (id) => `<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" class="input big">`;
 
+// Hồ sơ người lớn cần mã khóa (mặc định hồ sơ người lớn đầu tiên, thường là Bố).
+// Các hồ sơ người lớn khác vào thẳng, không có mục Kiểm tra máy.
+function ownerProfile() {
+  const adults = state.profiles.filter((x) => x.kind === 'adult');
+  return adults.find((x) => x.id === state.settings.ownerId) || adults[0] || null;
+}
+function isOwner(p) { const o = ownerProfile(); return !!o && !!p && o.id === p.id; }
+
 function adultGate(next, title = 'Dành cho người lớn') {
   if (!state.settings.pinHash) { setPinScreen(next, title); return; }
   setScreen('gate', `${header(title)}
@@ -217,7 +225,7 @@ function adultGate(next, title = 'Dành cho người lớn') {
 
 function setPinScreen(next, title) {
   setScreen('setpin', `${header('Đặt mã khóa')}
-    <div class="center-card"><p>Lần đầu vào phần người lớn, anh đặt một mã 4 số. Mã này dùng để mở phần cài đặt và hồ sơ người lớn.</p>
+    <div class="center-card"><p>Lần đầu vào phần người lớn, anh đặt một mã 4 số. Mã này dùng để mở phần cài đặt và hồ sơ chính của người lớn (mặc định hồ sơ Bố).</p>
     <label>Mã mới${pinInput('p1')}</label><label>Nhập lại mã${pinInput('p2')}</label>
     <button class="btn primary" data-act="ok">Lưu mã</button><p class="err" id="err"></p></div>`);
   bindBack(renderProfiles);
@@ -263,7 +271,7 @@ function renderHome() {
       <button class="tile" data-act="progress"><span>📈</span>Hành trình của ${kid ? 'bạn' : 'tôi'}</button>
       <button class="tile" data-act="stickers"><span>📒</span>Sổ sticker <small class="muted">${Object.keys(p.stickers || {}).length}/${STICKERS.length}</small></button>
       ${kid && teachLessons(p).length && state.profiles.length > 1 ? '<button class="tile" data-act="teach"><span>👨‍🏫</span>Đố bố mẹ</button>' : ''}
-      ${kid ? '' : '<button class="tile" data-act="check"><span>🔧</span>Kiểm tra máy</button>'}
+      ${isOwner(p) ? '<button class="tile" data-act="check"><span>🔧</span>Kiểm tra máy</button>' : ''}
     </div>`);
   bindBack(renderProfiles);
   app.querySelector('[data-act="learn"]').onclick = renderLessonList;
@@ -1277,6 +1285,7 @@ function renderManage() {
     <div class="form">
       ${rows}
       ${state.profiles.length < 8 ? '<button class="btn" data-act="add">+ Thêm hồ sơ</button>' : ''}
+      ${state.profiles.some((x) => x.kind === 'adult') ? `<label>Hồ sơ cần mã khóa (các hồ sơ người lớn khác vào thẳng)<select class="input" id="owner">${state.profiles.filter((x) => x.kind === 'adult').map((x) => `<option value="${x.id}" ${isOwner(x) ? 'selected' : ''}>${x.avatar} ${esc(x.name)}</option>`).join('')}</select></label>` : ''}
       <label class="check"><input type="checkbox" id="voice" ${state.settings.voice ? 'checked' : ''}> Giọng đọc</label>
       <label class="check"><input type="checkbox" id="sound" ${state.settings.sound ? 'checked' : ''}> Âm thanh</label>
       <p class="small muted">Step sau tự mở khi trẻ đi hết hoặc nhảy cóc qua Step trước. Đánh dấu để khóa một Step với trẻ em.</p>
@@ -1305,6 +1314,8 @@ function renderManage() {
       p.kind = c.querySelector('.kind').value;
       p.dailyMinutes = parseInt(c.querySelector('.mins').value, 10);
     });
+    const ow = app.querySelector('#owner');
+    if (ow && ow.value) state.settings.ownerId = ow.value;
     state.settings.voice = app.querySelector('#voice').checked;
     state.settings.sound = app.querySelector('#sound').checked;
     for (const st of STEPS) { const el = app.querySelector(`#lock${st.id}`); if (el) state.settings[`step${st.id}Locked`] = el.checked; }

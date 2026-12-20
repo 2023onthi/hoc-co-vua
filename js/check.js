@@ -1,6 +1,6 @@
 // Màn "Kiểm tra máy" (giai đoạn 0): giọng đọc, máy đánh cờ, bàn cờ chạm.
 import { Board } from './board.js';
-import { speak, speechSupported, vietnameseVoice, allVoices, usingClaudeVoice } from './speech.js';
+import { speak, speechSupported, vietnameseVoice, allVoices, usingClaudeVoice, voiceHelp, lastSpeechError } from './speech.js';
 import { play as sfx } from './sound.js';
 
 export function renderCheck(app, { header, bindBack, back, getEngine, setScreen }) {
@@ -24,7 +24,7 @@ export function renderCheck(app, { header, bindBack, back, getEngine, setScreen 
       `Trình duyệt: ${navigator.userAgent}`,
       `Màn hình: ${window.innerWidth}x${window.innerHeight}, tỉ lệ ${window.devicePixelRatio}`,
       `Kết nối an toàn (https): ${window.isSecureContext ? 'có' : 'không'}`,
-      `Có giọng đọc: ${speechSupported() ? 'có' : 'không'}; giọng tiếng Việt: ${v ? v.name + ' (' + v.lang + ')' : 'không thấy'}; tổng số giọng: ${allVoices().length}; giọng Claude: ${usingClaudeVoice() ? 'đang dùng' : 'không dùng'}`,
+      `Có giọng đọc: ${speechSupported() ? 'có' : 'không'}; giọng tiếng Việt: ${v ? v.name + ' (' + v.lang + ')' : 'không thấy'}; tổng số giọng: ${allVoices().length}; giọng có chữ vi: ${allVoices().filter((x) => /vi/i.test(x.lang)).map((x) => x.name + ' ' + x.lang).join(', ') || 'không'}; lỗi đọc: ${lastSpeechError() || 'không'}; giọng Claude: ${usingClaudeVoice() ? 'đang dùng' : 'không dùng'}`,
       `Nghe rõ giọng đọc: ${result.heard === null ? 'chưa thử' : result.heard ? 'có' : 'không'}`,
       `Máy đánh cờ tải xong sau: ${result.engineInit === null ? 'chưa thử' : result.engineInit}`,
       `Nước đi cấp thấp (độ sâu 8): ${result.engineMove === null ? 'chưa thử' : result.engineMove}`,
@@ -39,9 +39,7 @@ export function renderCheck(app, { header, bindBack, back, getEngine, setScreen 
     const v = vietnameseVoice();
     app.querySelector('#vinfo').textContent = usingClaudeVoice()
       ? 'Máy chưa có giọng tiếng Việt, trang đang dùng giọng đọc của Claude. Anh bấm Đọc thử để nghe.'
-      : !speechSupported()
-      ? 'Trình duyệt đang mở không có giọng đọc. Anh mở trang này bằng Chrome rồi thử lại.'
-      : v ? `Có giọng tiếng Việt: ${v.name}.` : 'Chưa thấy giọng tiếng Việt. Anh bấm Đọc thử, nếu vẫn nghe được là ổn.';
+      : v ? `Có giọng tiếng Việt: ${v.name} (${v.lang}). Anh bấm Đọc thử.` : voiceHelp();
     out();
   };
   showVoice();

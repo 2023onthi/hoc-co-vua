@@ -2,7 +2,7 @@
 // Máy đánh cờ (7 MB) và hình quân cờ: dùng bản đã lưu, không tải lại.
 // Các file còn lại: mở bản đã lưu cho nhanh, đồng thời tải bản mới về để lần mở sau dùng.
 // Nhờ vậy khi kho trên GitHub được cập nhật, máy tự nhận bản mới ở lần mở tiếp theo.
-const CACHE = 'covua-gh-v3';
+const CACHE = 'covua-gh-v5';
 const FILES = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/app.js', './js/board.js', './js/bots.js', './js/check.js', './js/elo.js', './js/engine.js',
